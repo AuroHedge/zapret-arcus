@@ -1,5 +1,9 @@
 <div align="center">
 
+> ### ДЕЛЬТА ФОРКА
+> Форк придаёт новый вид всеми любимой утилите. Улучшен TUI и добавлено более интуитивное управление.
+> Из функциональных обновлений -- теперь в меню выбора стратегии можно быстро узнать, какие из них живы. Программа переберёт каждую и сообщит их пинг на YouTube и Discord. 
+
 # <img src="https://cdn-icons-png.flaticon.com/128/5968/5968756.png" height=28 /> <a href="https://github.com/Flowseal/">Flowseal</a><a href="https://github.com/Flowseal/zapret-discord-youtube">/zapret-discord-youtube</a> <img src="https://cdn-icons-png.flaticon.com/128/1384/1384060.png" height=28 />
 
 **NEW**: Ускорение Telegram Desktop - https://github.com/Flowseal/tg-ws-proxy  
