@@ -38,10 +38,10 @@ function Set-IpsetMode {
             Copy-Item $listFile $backupFile -Force
         } else {
             # If none, create empty backup
-            [IO.File]::WriteAllText($backupFile, "")
+            "" | Out-File $backupFile -Encoding UTF8
         }
-        # Make file empty (0 bytes): service.bat reads any other content as 'loaded'
-        [IO.File]::WriteAllText($listFile, "")
+        # Make file empty
+        "" | Out-File $listFile -Encoding UTF8
     } elseif ($mode -eq "restore") {
         if (Test-Path $backupFile) {
             Move-Item $backupFile $listFile -Force
@@ -408,7 +408,20 @@ $dpiTargets = @()
 # Config
 $targetDir = $rootDir
 if (-not $targetDir) { $targetDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
-$batFiles = Get-ChildItem -Path $targetDir -Filter "*.bat" | Where-Object { $_.Name -notlike "service*" } | Sort-Object { [Regex]::Replace($_.Name, "(\d+)", { $args[0].Value.PadLeft(8, "0") }) }
+# Strategies are embedded in service.bat (follow-up 12): names are read from its :load_strategy_names block.
+$serviceFile = Join-Path $targetDir "service.bat"
+$batFiles = @()
+if (Test-Path -LiteralPath $serviceFile) {
+    $inNames = $false
+    foreach ($sLine in [IO.File]::ReadAllLines($serviceFile)) {
+        if (-not $inNames) {
+            if ($sLine.Trim() -ieq ":load_strategy_names") { $inNames = $true }
+            continue
+        }
+        if ($sLine -match '^\s*:') { break }
+        if ($sLine -match '^\s*call\s+:add_strategy_name\s+"([^"]+)"\s*$') { $batFiles += $Matches[1] }
+    }
+}
 
 $globalResults = @()
 
@@ -452,7 +465,7 @@ function Read-ConfigSelection {
         Write-Host "Available configs:" -ForegroundColor Cyan
         for ($i = 0; $i -lt $allFiles.Count; $i++) {
             $idx = $i + 1
-            Write-Host "  [$idx] $($allFiles[$i].Name)" -ForegroundColor Gray
+            Write-Host "  [$idx] $($allFiles[$i])" -ForegroundColor Gray
         }
 
         $selectionInput = Read-Host "Enter numbers (e.g. 1,3,5) , ranges (e.g. 2-7), or mixed (e.g. 1,5-10,12). '0' for all"
@@ -530,12 +543,6 @@ if ($mode -eq 'select') {
 
 if ($testType -eq 'dpi') {
     $dpiTargets = @(Build-DpiTargets -CustomHost $dpiCustomHost)
-    if ($dpiTargets.Count -eq 0) {
-        Write-Host "[ERROR] No DPI targets to test: the DPI suite could not be loaded" -ForegroundColor Red
-        Write-Host "         Check access to hyperion-cs.github.io or set MONITOR_HOST to a custom host" -ForegroundColor Yellow
-        Wait-AnyKey -message "Press any key to exit..."
-        exit 1
-    }
 }
 
 # Load targets once for standard mode
@@ -587,7 +594,7 @@ if ($testType -eq 'standard') {
 
 # Ensure we have configs to run
 if (-not $batFiles -or $batFiles.Count -eq 0) {
-    Write-Host "[ERROR] No general*.bat files found" -ForegroundColor Red
+    Write-Host "[ERROR] No embedded strategies found in service.bat" -ForegroundColor Red
     Wait-AnyKey -message "Press any key to exit..."
     exit 1
 }
@@ -726,7 +733,7 @@ try {
     $configNum++
     Write-Host ""
     Write-Host "------------------------------------------------------------" -ForegroundColor DarkCyan
-    Write-Host "  [$configNum/$($batFiles.Count)] $($file.Name)" -ForegroundColor Yellow
+    Write-Host "  [$configNum/$($batFiles.Count)] $file" -ForegroundColor Yellow
     Write-Host "------------------------------------------------------------" -ForegroundColor DarkCyan
     
     # Cleanup
@@ -734,11 +741,11 @@ try {
     
     # Start config
     Write-Host "  > Starting config..." -ForegroundColor Cyan
-    $proc = Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$($file.FullName)`"" -WorkingDirectory $targetDir -PassThru -WindowStyle Minimized
+    $proc = Start-Process -FilePath "cmd.exe" -ArgumentList "/d /s /c `"`"$serviceFile`" run_strategy `"$file`"`"" -WorkingDirectory $targetDir -PassThru -WindowStyle Minimized
     
     # Wait init
     if (-not $proc -or -not (Wait-WinwsReady)) {
-        $failedConfigs += $file.Name
+        $failedConfigs += $file
         Write-Host "  > Strategy failed to start (winws2 process not found). Skipping..." -ForegroundColor Red
         if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
         continue
@@ -910,11 +917,11 @@ try {
 
         }
 
-        $globalResults += @{ Config = $file.Name; Type = 'standard'; Results = $targetResults }
+        $globalResults += @{ Config = $file; Type = 'standard'; Results = $targetResults }
     } else {
         Write-Host "  > Running DPI checkers..." -ForegroundColor DarkGray
         $dpiResults = Invoke-DpiSuite -Targets $dpiTargets -TimeoutSeconds $dpiTimeoutSeconds -RangeBytes $dpiRangeBytes -MaxParallel $dpiMaxParallel
-        $globalResults += @{ Config = $file.Name; Type = 'dpi'; Results = $dpiResults }
+        $globalResults += @{ Config = $file; Type = 'dpi'; Results = $dpiResults }
     }
     
     # Stop
