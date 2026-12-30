@@ -4,7 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag'
+        description: 'Fork release tag (fork version, e.g. 1.0.0)'
+        required: true
+      base:
+        description: 'Zapret base version (e.g. 2.0.0)'
         required: true
       prerelease:
         description: 'Pre-release'
@@ -38,7 +41,9 @@ jobs:
 
       - name: Prepare release bundle
         run: |
-          NAME="zapret-arcus-${{ github.event.inputs.tag }}"
+          FORK_VERSION=$(cat .service/version.txt)
+          BASE_VERSION=$(sed -n 's/.*set "BASE_VERSION=\([0-9.]*\)".*/\1/p' service.bat | head -1)
+          NAME="zapret-arcus-${FORK_VERSION}_zapret-${BASE_VERSION}"
 
           mkdir "$NAME"
 
@@ -50,7 +55,9 @@ jobs:
 
       - name: Create archives
         run: |
-          NAME="zapret-arcus-${{ github.event.inputs.tag }}"
+          FORK_VERSION=$(cat .service/version.txt)
+          BASE_VERSION=$(sed -n 's/.*set "BASE_VERSION=\([0-9.]*\)".*/\1/p' service.bat | head -1)
+          NAME="zapret-arcus-${FORK_VERSION}_zapret-${BASE_VERSION}"
 
           zip -qr "${NAME}.zip" "$NAME"
           rar a -idq "${NAME}.rar" "$NAME"
@@ -58,7 +65,9 @@ jobs:
 
       - name: Print SHA256 checksums
         run: |
-          NAME="zapret-arcus-${{ github.event.inputs.tag }}"
+          FORK_VERSION=$(cat .service/version.txt)
+          BASE_VERSION=$(sed -n 's/.*set "BASE_VERSION=\([0-9.]*\)".*/\1/p' service.bat | head -1)
+          NAME="zapret-arcus-${FORK_VERSION}_zapret-${BASE_VERSION}"
 
           sha256sum \
             "${NAME}.zip" \
@@ -69,9 +78,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag }}
-          name: zapret-arcus ${{ github.event.inputs.tag }}
+          name: zapret-arcus ${{ github.event.inputs.tag }} (zapret ${{ github.event.inputs.base }})
           prerelease: ${{ inputs.prerelease }}
           files: |
-            zapret-arcus-${{ github.event.inputs.tag }}.zip
-            zapret-arcus-${{ github.event.inputs.tag }}.rar
-            zapret-arcus-${{ github.event.inputs.tag }}.tar.gz
+            zapret-arcus-*_zapret-*.zip
+            zapret-arcus-*_zapret-*.rar
+            zapret-arcus-*_zapret-*.tar.gz

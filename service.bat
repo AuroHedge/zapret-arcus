@@ -1,5 +1,6 @@
 @echo off
-set "LOCAL_VERSION=2.0.0"
+set "LOCAL_VERSION=1.0.0"
+set "BASE_VERSION=2.0.0"
 
 :: External commands
 if "%~1"=="status_zapret" (
@@ -470,9 +471,9 @@ goto menu
 chcp 437 > nul
 
 :: Set current version and URLs
-set "GITHUB_VERSION_URL=https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/.service/version.txt"
-set "GITHUB_RELEASE_URL=https://github.com/Flowseal/zapret-discord-youtube/releases/tag/"
-set "GITHUB_DOWNLOAD_URL=https://github.com/Flowseal/zapret-discord-youtube/releases/latest"
+set "GITHUB_VERSION_URL=https://api.github.com/repos/AuroHedge/zapret-arcus/releases/latest"
+set "GITHUB_RELEASE_URL=https://github.com/AuroHedge/zapret-arcus/releases/tag/"
+set "GITHUB_DOWNLOAD_URL=https://github.com/AuroHedge/zapret-arcus/releases/latest"
 
 set "TUI_VIEW_FILE="
 if not "%1"=="soft" (
@@ -481,8 +482,8 @@ if not "%1"=="soft" (
 )
 
 :: Get the latest version from GitHub
-if not "%1"=="soft" call :tui_busy_start "CHECK FOR UPDATES" "Installed: v!LOCAL_VERSION!" "Fetching the latest version from GitHub"
-for /f "delims=" %%A in ('powershell -NoProfile -Command "(Invoke-WebRequest -Uri \"%GITHUB_VERSION_URL%\" -Headers @{\"Cache-Control\"=\"no-cache\"} -UseBasicParsing -TimeoutSec 5).Content.Trim()" 2^>nul') do set "GITHUB_VERSION=%%A"
+if not "%1"=="soft" call :tui_busy_start "CHECK FOR UPDATES" "Installed: v!LOCAL_VERSION! (zapret !BASE_VERSION!)" "Fetching the latest version from GitHub"
+for /f "delims=" %%A in ('powershell -NoProfile -Command "$r = Invoke-RestMethod -Uri \"%GITHUB_VERSION_URL%\" -Headers @{\"User-Agent\"=\"zapret-arcus\";\"Accept\"=\"application/vnd.github+json\"} -TimeoutSec 8; $r.tag_name" 2^>nul') do set "GITHUB_VERSION=%%A"
 if not "%1"=="soft" call :tui_busy_stop
 
 :: Error handling
